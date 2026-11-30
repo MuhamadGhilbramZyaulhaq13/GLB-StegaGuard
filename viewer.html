@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GLB-StegaGuard - Penampil Aset 3D Sampel</title>
+  <link rel="stylesheet" href="css/style.css">
+
+  <!-- Iconify - untuk ikon antarmuka -->
+  <script src="https://code.iconify.design/3/3.0.1/iconify.min.js"></script>
+
+  <!-- Three.js via importmap -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom styles for viewer page */
+    .viewer-page-header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .viewer-page-header h1 {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 0.5rem;
+    }
+
+    .viewer-page-header p {
+      color: var(--text-secondary);
+      font-size: 1rem;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.9375rem;
+      transition: color 0.15s;
+    }
+
+    .back-link:hover {
+      color: var(--accent-hover);
+    }
+
+    .assets-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .asset-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+    }
+
+    .asset-card:hover {
+      border-color: var(--accent);
+      box-shadow: var(--shadow-hover);
+      transform: translateY(-2px);
+    }
+
+    .asset-preview {
+      position: relative;
+      aspect-ratio: 4/3;
+      background: var(--bg-page);
+      overflow: hidden;
+    }
+
+    .asset-preview canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .asset-info {
+      padding: 1rem;
+    }
+
+    .asset-name {
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 0.25rem;
+      word-break: break-word;
+    }
+
+    .asset-meta {
+      display: flex;
+      gap: 1rem;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .asset-meta span {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .asset-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .asset-btn {
+      flex: 1;
+      padding: 0.625rem 0.75rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s, box-shadow 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.375rem;
+    }
+
+    .asset-btn-view {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .asset-btn-view:hover {
+      background: var(--accent-hover);
+    }
+
+    .asset-btn-download {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+
+    .asset-btn-download:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent);
+    }
+
+    /* Modal Viewer */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s, visibility 0.2s;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal-viewer {
+      background: var(--bg-surface);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 900px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      transform: scale(0.95);
+      transition: transform 0.2s;
+    }
+
+    .modal-overlay.open .modal-viewer {
+      transform: scale(1);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-title {
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 0.5rem;
+      border-radius: var(--radius-sm);
+      transition: color 0.15s, background-color 0.15s;
+    }
+
+    .modal-close:hover {
+      color: var(--text-primary);
+      background-color: var(--bg-hover);
+    }
+
+    .modal-body {
+      padding: 1.5rem;
+      min-height: 400px;
+    }
+
+    .modal-viewer-container {
+      width: 100%;
+      height: 500px;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+
+    .modal-viewer-container canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      padding: 1rem 1.5rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 3rem;
+      color: var(--text-muted);
+    }
+
+    .empty-state .iconify {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+      color: var(--border);
+    }
+
+    /* Loading state */
+    .asset-card.loading .asset-preview::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .asset-card.loading .asset-preview::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 32px;
+      height: 32px;
+      margin: -16px 0 0 -16px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      z-index: 1;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 640px) {
+      .viewer-page-header h1 {
+        font-size: 1.375rem;
+      }
+
+      .assets-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .modal-viewer-container {
+        height: 350px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="index.html" class="back-link">
+    <span class="iconify" data-icon="lucide:arrow-left" data-width="20" data-height="20"></span>
+    Kembali ke GLB-StegaGuard
+  </a>
+
+  <header class="viewer-page-header">
+    <h1>
+      <span class="iconify" data-icon="lucide:cube" data-width="36" data-height="36"></span>
+      Penampil Aset 3D Sampel
+    </h1>
+    <p>20 model .glb siap digunakan untuk uji coba steganografi. Klik "Lihat" untuk pratinjau 3D atau "Download" untuk mengunduh file.</p>
+  </header>
+
+  <main>
+    <div class="assets-grid" id="assetsGrid">
+      <!-- Asset cards will be injected here -->
+    </div>
+  </main>
+
+  <!-- Modal Viewer -->
+  <div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-viewer">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modalTitle">Pratinjau 3D</h2>
+        <button class="modal-close" id="modalClose" aria-label="Tutup pratinjau">
+          <span class="iconify" data-icon="lucide:x" data-width="24" data-height="24"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-viewer-container" id="modalViewerContainer"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="asset-btn asset-btn-download" id="modalDownloadBtn">
+          <span class="iconify" data-icon="lucide:download" data-width="18" data-height="18"></span>
+          Download
+        </button>
+        <button class="asset-btn asset-btn-view" id="modalCloseBtn2">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { Viewer3D } from './js/viewer3d.js';
+
+    // Daftar 20 file sampel
+    const sampleFiles = [
+      'acoustic_guitar.glb',
+      'ac_unit.glb',
+      'bath_shower_partition.glb',
+      'bath_sink_vanity.glb',
+      'bath_toilet.glb',
+      'bed_mezzanine.glb',
+      'bed_single.glb',
+      'ergo_chair.glb',
+      'floor_mattress_set.glb',
+      'floor_study_desk.glb',
+      'gaming_pc.glb',
+      'laptop_unit.glb',
+      'mini_fridge.glb',
+      'monstera_plant.glb',
+      'nightstand_lamp.glb',
+      'study_desk.glb',
+      'study_lamp_unit.glb',
+      'vertical_cabinet_4door.glb',
+      'wardrobe.glb',
+      'woven_rug.glb'
+    ];
+
+    const assetsGrid = document.getElementById('assetsGrid');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const modalViewerContainer = document.getElementById('modalViewerContainer');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalClose = document.getElementById('modalClose');
+    const modalCloseBtn2 = document.getElementById('modalCloseBtn2');
+    const modalDownloadBtn = document.getElementById('modalDownloadBtn');
+
+    let currentModalViewer = null;
+    let currentModalFile = null;
+    let currentModalBytes = null;
+
+    // Format nama file jadi lebih readable
+    function formatDisplayName(filename) {
+      return filename
+        .replace('.glb', '')
+        .split('_')
+        .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+    }
+
+    // Format ukuran file
+    function formatFileSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    // Buat kartu aset
+    function createAssetCard(filename) {
+      const card = document.createElement('div');
+      card.className = 'asset-card';
+      card.dataset.filename = filename;
+
+      const displayName = formatDisplayName(filename);
+
+      card.innerHTML = `
+        <div class="asset-preview" id="preview-${filename}"></div>
+        <div class="asset-info">
+          <div class="asset-name">${displayName}</div>
+          <div class="asset-meta">
+            <span><span class="iconify" data-icon="lucide:file-code" data-width="14" data-height="14"></span> .glb</span>
+            <span id="size-${filename}"><span class="iconify" data-icon="lucide:database" data-width="14" data-height="14"></span> Memuat...</span>
+          </div>
+          <div class="asset-actions">
+            <button class="asset-btn asset-btn-view" data-action="view">
+              <span class="iconify" data-icon="lucide:eye" data-width="16" data-height="16"></span> Lihat
+            </button>
+            <button class="asset-btn asset-btn-download" data-action="download">
+              <span class="iconify" data-icon="lucide:download" data-width="16" data-height="16"></span> Download
+            </button>
+          </div>
+        </div>
+      `;
+
+      return card;
+    }
+
+    // Load file dan render preview kecil
+    async function loadAssetPreview(filename, previewContainer) {
+      try {
+        const response = await fetch(`sample/${filename}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const arrayBuffer = await response.arrayBuffer();
+        const bytes = new Uint8Array(arrayBuffer);
+
+        // Update ukuran file
+        const sizeEl = document.getElementById(`size-${filename}`);
+        if (sizeEl) {
+          sizeEl.innerHTML = `<span class="iconify" data-icon="lucide:database" data-width="14" data-height="14"></span> ${formatFileSize(bytes.length)}`;
+        }
+
+        // Render preview kecil
+        const viewer = new Viewer3D(previewContainer, {
+          backgroundColor: 0x0f172a,
+          wireframe: false
+        });
+
+        await viewer.loadFromArrayBuffer(arrayBuffer);
+        viewer.render();
+
+        // Simpan reference untuk cleanup
+        previewContainer._viewer = viewer;
+
+      } catch (err) {
+        console.error(`Gagal memuat ${filename}:`, err);
+        previewContainer.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-size:0.875rem;">
+            Gagal memuat
+          </div>
+        `;
+      }
+    }
+
+    // Buka modal dengan viewer 3D penuh
+    async function openModal(filename) {
+      currentModalFile = filename;
+
+      modalTitle.textContent = formatDisplayName(filename);
+      modalViewerContainer.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);">Memuat model...</div>';
+      modalOverlay.classList.add('open');
+      document.body.style.overflow = 'hidden';
+
+      try {
+        const response = await fetch(`sample/${filename}`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const arrayBuffer = await response.arrayBuffer();
+        currentModalBytes = new Uint8Array(arrayBuffer);
+
+        // Destroy viewer lama kalau ada
+        if (currentModalViewer) {
+          currentModalViewer.dispose();
+        }
+
+        currentModalViewer = new Viewer3D(modalViewerContainer, {
+          backgroundColor: 0x0f172a,
+          wireframe: false
+        });
+
+        await currentModalViewer.loadFromArrayBuffer(arrayBuffer);
+        currentModalViewer.startAnimate();
+
+        // Handle resize
+        window.addEventListener('resize', onModalResize);
+
+      } catch (err) {
+        console.error(`Gagal membuka modal untuk ${filename}:`, err);
+        modalViewerContainer.innerHTML = `
+          <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:var(--text-muted);gap:0.5rem;">
+            <span class="iconify" data-icon="lucide:alert-triangle" data-width="48" data-height="48"></span>
+            Gagal memuat model: ${err.message}
+          </div>
+        `;
+      }
+    }
+
+    function onModalResize() {
+      if (currentModalViewer) {
+        currentModalViewer.resize();
+      }
+    }
+
+    function closeModal() {
+      modalOverlay.classList.remove('open');
+      document.body.style.overflow = '';
+
+      if (currentModalViewer) {
+        currentModalViewer.stopAnimate();
+        currentModalViewer.dispose();
+        currentModalViewer = null;
+      }
+
+      window.removeEventListener('resize', onModalResize);
+      currentModalFile = null;
+      currentModalBytes = null;
+    }
+
+    // Download file
+    function downloadFile(filename, bytes) {
+      const blob = new Blob([bytes], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Event delegation untuk kartu aset
+    assetsGrid.addEventListener('click', async (e) => {
+      const card = e.target.closest('.asset-card');
+      if (!card) return;
+
+      const filename = card.dataset.filename;
+      const action = e.target.closest('[data-action]')?.dataset.action;
+
+      if (action === 'view') {
+        await openModal(filename);
+      } else if (action === 'download') {
+        // Fetch file untuk download
+        try {
+          const response = await fetch(`sample/${filename}`);
+          const arrayBuffer = await response.arrayBuffer();
+          downloadFile(filename, new Uint8Array(arrayBuffer));
+        } catch (err) {
+          alert(`Gagal mendownload: ${err.message}`);
+        }
+      }
+    });
+
+    // Modal events
+    modalClose.addEventListener('click', closeModal);
+    modalCloseBtn2.addEventListener('click', closeModal);
+    modalOverlay.addEventListener('click', (e) => {
+      if (e.target === modalOverlay) closeModal();
+    });
+
+    modalDownloadBtn.addEventListener('click', () => {
+      if (currentModalFile && currentModalBytes) {
+        downloadFile(currentModalFile, currentModalBytes);
+      }
+    });
+
+    // Keyboard: ESC untuk tutup modal
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modalOverlay.classList.contains('open')) {
+        closeModal();
+      }
+    });
+
+    // Inisialisasi: render semua kartu
+    async function init() {
+      for (const filename of sampleFiles) {
+        const card = createAssetCard(filename);
+        assetsGrid.appendChild(card);
+
+        const previewContainer = card.querySelector(`#preview-${filename}`);
+        // Load preview async
+        loadAssetPreview(filename, previewContainer);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
